@@ -23,6 +23,10 @@ BACKUPS.mkdir(parents=True, exist_ok=True)
 
 # Intentionally limited app catalogue; no arbitrary shell/PowerShell endpoint.
 APPS = {
+    "opencode": "SST.opencode",
+    "opencode-desktop": "SST.OpenCodeDesktop",
+    "chatgpt": "9PLM9XGG6VKS",   # Microsoft Store (current ChatGPT app, not Classic)
+    "freebuff": "freebuff",      # npm package; Node.js is installed first if missing
     "7zip": "7zip.7zip",
     "vlc": "VideoLAN.VLC",
     "notepadplusplus": "Notepad++.Notepad++",
@@ -61,25 +65,44 @@ button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:2px solid var(--cy
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}.row input:not([type=file]){flex:1;min-width:160px}
 .tw{overflow:auto;max-height:65vh}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#151c48;color:var(--mu);font-weight:500}tbody tr:hover{background:#ffffff08}
 pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#050819b3;border:1px solid var(--line);border-radius:12px;padding:14px;max-height:360px;overflow:auto;margin-top:10px;font:12.5px/1.7 Consolas,monospace}
-#drop{border:2px dashed #8b5cf680;border-radius:16px;padding:24px;text-align:center}#drop input{max-width:100%}#drop.over{background:#22d3ee14;border-color:var(--cy)}
+#drop{border:2px dashed #8b5cf680;border-radius:16px;padding:24px;text-align:center}#appout{unicode-bidi:plaintext;text-align:start}#drop input{max-width:100%}#drop.over{background:#22d3ee14;border-color:var(--cy)}
 #toast{position:fixed;bottom:20px;left:20px;max-width:min(420px,90vw);padding:12px 18px;border-radius:14px;background:#17205a;border:1px solid var(--ok);z-index:30;overflow-wrap:anywhere}#toast.bad{border-color:var(--bad)}#toast:empty{display:none}
 #menu{display:none}
 @media(max-width:1150px){.c{grid-column:span 6}.f{grid-column:1/-1}}
 @media(max-width:900px){aside{transform:translateX(100%);visibility:hidden}aside.open{transform:none;visibility:visible}main{margin:0}#menu{display:block}}
 @media(max-width:620px){.c{grid-column:1/-1}h1{font-size:18px}.v{font-size:25px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}.calm *{animation:none!important;transition:none!important}
+#bg{position:fixed;inset:0;z-index:-1;pointer-events:none}
+body[data-theme=cyber]{--vi:#2563eb;--cy:#06f0ff}body[data-theme=matrix]{--vi:#059669;--cy:#a3ff5c}body[data-theme=sunset]{--vi:#db2777;--cy:#fb923c}
+.c{background-image:radial-gradient(280px at var(--mx,-999px) var(--my,-999px),color-mix(in srgb,var(--cy) 17%,transparent),transparent),linear-gradient(150deg,#232c66a6,#111739b3);transition:transform .25s,border-color .25s}
+.c:hover{border-color:color-mix(in srgb,var(--cy) 55%,transparent)}#dash .c:hover{transform:translateY(-3px)}section.on>.c{animation:in .5s backwards}
+nav a.on{background:linear-gradient(270deg,color-mix(in srgb,var(--vi) 45%,transparent),transparent)}.pri,.pri:hover{background:linear-gradient(135deg,var(--vi),color-mix(in srgb,var(--cy) 45%,#1e3a8a))}
+.hero{display:flex;gap:30px;align-items:center;flex-wrap:wrap;box-shadow:0 0 60px color-mix(in srgb,var(--vi) 30%,transparent)}
+.orb{position:relative;width:220px;height:220px;margin-inline:auto}.orb svg{width:100%;height:100%;overflow:visible}.orb>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.orb b{font-size:52px;line-height:1.2}
+circle{fill:none;stroke-width:8}.tr{stroke:#ffffff12}.fg{stroke:url(#gr);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .9s cubic-bezier(.3,1.4,.5,1);filter:drop-shadow(0 0 5px var(--cy))}.fg.hot{stroke:var(--bad)}
+.d{stroke:var(--cy);stroke-width:1;stroke-dasharray:2 7;opacity:.6;transform-origin:center}.spin{animation:sp 18s linear infinite}.rev{animation-direction:reverse;animation-duration:11s}@keyframes sp{to{transform:rotate(360deg)}}
+.hi{flex:1;min-width:230px}.hi h2{font-size:32px;direction:ltr;text-align:right;background:linear-gradient(90deg,var(--cy),#fff,var(--vi));-webkit-background-clip:text;background-clip:text;color:transparent;overflow-wrap:anywhere}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chips span{padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:#0004}
+.ring{position:relative;width:min(160px,100%);aspect-ratio:1;margin:auto}.ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}.ring .v{position:absolute;inset:0;display:grid;place-content:center}
+.ch2{display:block;width:100%;height:200px;direction:ltr}
+#top li,#feed li{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:6px 12px;margin:5px 0;border-radius:10px;background:linear-gradient(to left,color-mix(in srgb,var(--vi) 38%,transparent) var(--w,0%),#ffffff08 var(--w,0%))}
+dialog{margin:10vh auto auto;width:min(520px,92vw);padding:14px;color:#fff;background:#10163af5;border:1px solid var(--cy);border-radius:18px;box-shadow:0 0 60px #000}dialog::backdrop{background:#000a;backdrop-filter:blur(5px)}#pq{width:100%}#pl{max-height:55vh;overflow:auto}#pl button{display:block;width:100%;text-align:right;margin-top:6px}#pl .sel{background:color-mix(in srgb,var(--vi) 50%,transparent)}
+@media(min-width:621px){.c.tri{grid-column:span 4}}
 </style></head><body>
+<canvas id="bg" aria-hidden="true"></canvas><dialog id="pal" aria-label="دستور سریع"><input id="pq" placeholder="چه کاری انجام بدهم؟"><div id="pl"></div></dialog>
 <aside id="side"><div class="logo">NOVA SERVER</div><nav id="nav"></nav></aside>
 <main>
-<header><button id="menu" aria-label="منو">☰</button><h1 id="title"></h1><span class="pill" id="state" role="status">در حال اتصال</span></header>
+<header><button id="menu" aria-label="منو">☰</button><h1 id="title"></h1><button data-cmd aria-label="دستور سریع">⌕ Ctrl+K</button><span class="pill" id="state" role="status">در حال اتصال</span></header>
 
 <section id="dash">
-<div class="c h"><h2>پردازنده (CPU)</h2><div class="v" id="cpu">—</div><svg class="ch" id="gcpu" style="--k:var(--cy)" viewBox="0 0 300 100" preserveAspectRatio="none"></svg></div>
-<div class="c h"><h2>حافظه (RAM)</h2><div class="v" id="ram">—</div><p class="ltr" id="ramd"></p><svg class="ch" id="gram" style="--k:#a78bfa" viewBox="0 0 300 100" preserveAspectRatio="none"></svg></div>
-<div class="c"><h2>دیسک C</h2><div class="v" id="disk">—</div><div class="bar"><i id="dbar"></i></div><p class="ltr" id="diskd"></p></div>
-<div class="c"><h2>مدت روشن بودن</h2><div class="v" id="uptime">—</div><p id="os" class="ltr"></p></div>
-<div class="c"><h2>آی‌پی Tailscale</h2><div class="v ltr" data-ip>—</div><button data-copy>کپی آی‌پی</button></div>
-<div class="c f"><h2>وضعیت شبکه</h2><div class="row"><span class="v" id="netst">—</span><span class="mu">دریافت: <b id="down">—</b></span><span class="mu">ارسال: <b id="up">—</b></span></div></div>
+<div class="c f hero"><svg width="0" height="0" style="position:absolute"><linearGradient id="gr"><stop style="stop-color:var(--cy)"/><stop offset="1" style="stop-color:var(--vi)"/></linearGradient></svg>
+<div class="orb"><svg viewBox="0 0 120 120"><circle class="spin d" cx="60" cy="60" r="58"/><circle class="spin rev d" cx="60" cy="60" r="43"/><g transform="rotate(-90 60 60)"><circle class="tr" cx="60" cy="60" r="50"/><circle class="fg" id="rscore" cx="60" cy="60" r="50" pathLength="100"/></g></svg><div><b id="score">—</b><span class="mu">امتیاز سلامت</span></div></div>
+<div class="hi"><h2 id="hname">NOVA</h2><p class="v" id="verdict">در حال اتصال…</p><p id="os" class="ltr"></p><div class="chips"><span>روشن: <b id="uptime">—</b></span><span>IP: <b class="ltr" data-ip>—</b></span><span id="clock"></span></div><button data-copy>کپی آی‌پی</button></div></div>
+<div class="c tri"><h2>پردازنده</h2><div class="ring"><svg viewBox="0 0 120 120"><circle class="tr" cx="60" cy="60" r="52"/><circle class="fg" id="rcpu" cx="60" cy="60" r="52" pathLength="100"/></svg><div class="v" id="cpu">—</div></div></div><div class="c tri"><h2>حافظه</h2><div class="ring"><svg viewBox="0 0 120 120"><circle class="tr" cx="60" cy="60" r="52"/><circle class="fg" id="rram" cx="60" cy="60" r="52" pathLength="100"/></svg><div class="v" id="ram">—</div></div><p class="ltr" id="ramd"></p></div><div class="c tri"><h2>دیسک C</h2><div class="ring"><svg viewBox="0 0 120 120"><circle class="tr" cx="60" cy="60" r="52"/><circle class="fg" id="rdisk" cx="60" cy="60" r="52" pathLength="100"/></svg><div class="v" id="disk">—</div></div><p class="ltr" id="diskd"></p></div>
+<div class="c f"><h2>نبض زنده <span class="mu"><i style="color:var(--cy)">● پردازنده</i> <i style="color:var(--vi)">● حافظه</i></span></h2><canvas class="ch2" id="wave"></canvas></div>
+<div class="c h"><h2>شبکه: <span id="netst">—</span></h2><div class="row"><span>دریافت: <b id="down">—</b></span><span>ارسال: <b id="up">—</b></span></div><canvas class="ch2" id="netc"></canvas></div>
+<div class="c h"><h2>پردازش‌های پرمصرف (حافظه)</h2><ul id="top"><li class="mu">در حال دریافت…</li></ul></div>
+<div class="c f"><h2>رویدادهای زنده</h2><ul id="feed"></ul></div>
 </section>
 
 <section id="files">
@@ -118,7 +141,7 @@ pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;ba
 
 <section id="bak"><div class="c f"><h2>پشتیبان فایل‌های NOVA</h2><p>از پوشه فایل‌ها یک آرشیو ZIP در پوشه پشتیبان‌ها ساخته می‌شود.</p><div class="row"><button class="pri" id="mkbak">ساخت پشتیبان جدید</button></div><div class="tw"><table><thead><tr><th>آرشیو<th>حجم<th>تاریخ</thead><tbody id="tb"></tbody></table></div></div></section>
 
-<section id="set"><div class="c f"><h2>نمایش پنل</h2><div class="row"><label for="iv">تازه‌سازی زنده هر</label><select id="iv"><option value="2000">۲ ثانیه<option value="3000">۳ ثانیه<option value="5000">۵ ثانیه<option value="10000">۱۰ ثانیه</select></div><div class="row"><label><input type="checkbox" id="calm"> کاهش حرکت و انیمیشن</label></div><p>این تنظیمات فقط در همین مرورگر ذخیره می‌شوند.</p></div></section>
+<section id="set"><div class="c f"><h2>نمایش پنل</h2><div class="row"><label for="iv">تازه‌سازی زنده هر</label><select id="iv"><option value="2000">۲ ثانیه<option value="3000">۳ ثانیه<option value="5000">۵ ثانیه<option value="10000">۱۰ ثانیه</select></div><div class="row"><label><input type="checkbox" id="calm"> کاهش حرکت و انیمیشن</label></div><div class="row" id="themes"><span>رنگ‌بندی:</span></div><p>این تنظیمات فقط در همین مرورگر ذخیره می‌شوند.</p></div></section>
 </main><div id="toast" aria-live="polite"></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
@@ -126,7 +149,7 @@ const NAV=[['dash','داشبورد','M4 4h7v7H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 13
 function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
 async function api(p,o){const r=await fetch(p,o),t=await r.text();if(!r.ok)throw Error(t||r.status);try{return JSON.parse(t)}catch{return t}}
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
-let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';clearTimeout(tt);tt=setTimeout(()=>t.textContent='',6000)}
+let tt;function toast(m,bad){log(m,bad);const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';clearTimeout(tt);tt=setTimeout(()=>t.textContent='',6000)}
 async function busy(b,fn){if(b)b.disabled=true;try{await fn()}catch(e){toast('خطا: '+e.message.slice(0,300),true)}finally{if(b)b.disabled=false}}
 const fa=(n,d=0)=>n.toLocaleString('fa-IR',{maximumFractionDigits:d});
 const size=b=>b<1024?fa(b)+' بایت':b<1048576?fa(b/1024,1)+' کیلوبایت':fa(b/1048576,1)+' مگابایت';
@@ -151,26 +174,55 @@ $('#qf').oninput=drawFiles;$('#qp').oninput=drawProc;$('#qs').oninput=drawSvc;
 async function upload(list){const p=$('#pick');p.disabled=true;for(const f of list)await busy(null,async()=>{if(!f.size||f.size>26214400)throw Error(f.name+': حجم باید بین ۱ بایت و ۲۵ مگابایت باشد');toast('در حال بارگذاری '+f.name);await api('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});toast(f.name+' بارگذاری شد')});p.value='';p.disabled=false;busy(null,LOAD.files)}
 $('#pick').onchange=e=>upload([...e.target.files]);
 const dr=$('#drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('over')};dr.ondragleave=()=>dr.classList.remove('over');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('over');upload([...e.dataTransfer.files])};
-for(const[k,n,d]of[['7zip','7-Zip','فشرده‌سازی و استخراج فایل'],['vlc','VLC','پخش صدا و ویدئو'],['notepadplusplus','Notepad++','ویرایشگر متن و کد'],['python','Python 3.12','محیط اجرای پایتون'],['git','Git','مدیریت نسخه کد']]){const c=el('div',null,'c'),b=el('button','نصب '+n,'pri inst');c.append(el('h2',n),el('p',d),b);b.onclick=()=>{if(!confirm(n+' نصب شود؟'))return;const all=$$('.inst');all.forEach(x=>x.disabled=true);$('#appout').textContent='در حال نصب '+n+' …';busy(null,async()=>{try{$('#appout').textContent=await post('/api/install',{name:k})||'دستور پایان یافت'}catch(e){$('#appout').textContent=e.message;throw e}finally{all.forEach(x=>x.disabled=false)}})};$('#apps').append(c)}
+for(const[k,n,d]of[['opencode','OpenCode','دستیار کدنویسی در ترمینال'],['opencode-desktop','OpenCode Desktop','نسخهٔ دسکتاپ OpenCode'],['chatgpt','ChatGPT','برنامهٔ دسکتاپ از Microsoft Store'],['freebuff','Freebuff','دستیار کدنویسی رایگان؛ در صورت نیاز Node.js هم نصب می‌شود'],['7zip','7-Zip','فشرده‌سازی و استخراج فایل'],['vlc','VLC','پخش صدا و ویدئو'],['notepadplusplus','Notepad++','ویرایشگر متن و کد'],['python','Python 3.12','محیط اجرای پایتون'],['git','Git','مدیریت نسخه کد']]){const c=el('div',null,'c'),b=el('button','نصب '+n,'pri inst');c.append(el('h2',n),el('p',d),b);b.onclick=()=>{if(!confirm(n+' نصب شود؟'))return;const all=$$('.inst');all.forEach(x=>x.disabled=true);$('#appout').textContent='در حال نصب '+n+' …';busy(null,async()=>{try{$('#appout').textContent=await post('/api/install',{name:k})||'دستور پایان یافت'}catch(e){$('#appout').textContent=e.message;throw e}finally{all.forEach(x=>x.disabled=false)}})};$('#apps').append(c)}
 $('#ping').onclick=e=>busy(e.target,async()=>{$('#pingout').textContent='در حال آزمایش…';try{$('#pingout').textContent=await api('/api/ping?host='+encodeURIComponent($('#host').value.trim()))}catch(x){$('#pingout').textContent=x.message;throw x}});
 $('#mkbak').onclick=e=>busy(e.target,async()=>{const r=await post('/api/backup');toast('پشتیبان ساخته شد: '+r.backup);await LOAD.bak()});
 let ip='';$$('[data-copy]').forEach(b=>b.onclick=()=>{if(!ip)return toast('آی‌پی Tailscale پیدا نشد',true);const i=el('input');i.value=ip;document.body.append(i);i.select();document.execCommand('copy');i.remove();toast('آی‌پی کپی شد')});
 const hist={cpu:[],ram:[]};
-function metric(k,v){if(v==null){$('#'+k).textContent='—';return}$('#'+k).textContent=fa(v)+'٪';const a=hist[k];a.push(v);if(a.length>40)a.shift();const l=a.map((y,i)=>(i?'L':'M')+(300-(a.length-1-i)*300/39)+' '+(98-y*.96)).join('');$('#g'+k).innerHTML='<path class="a" d="'+l+'L300 100L'+(300-(a.length-1)*300/39)+' 100Z"/><path d="'+l+'" vector-effect="non-scaling-stroke"/>'}
-function state(on){const s=$('#state');s.textContent=on?'سرور آنلاین':'ارتباط قطع است';s.style.setProperty('--c',on?'var(--ok)':'var(--bad)')}
+function metric(k,v){$('#'+k).textContent=v==null?'—':fa(v)+'٪';const r=$('#r'+k);r.style.strokeDashoffset=100-(v||0);r.classList.toggle('hot',v>=90);if(v!=null&&hist[k]){hist[k].push(v);if(hist[k].length>40)hist[k].shift()}}
+function state(on){if(last!==on){last=on;log(on?'ارتباط با سرور برقرار شد':'ارتباط با سرور قطع شد',!on)}const s=$('#state');s.textContent=on?'سرور آنلاین':'ارتباط قطع است';s.style.setProperty('--c',on?'var(--ok)':'var(--bad)')}
 let prev,timer,run=false,every=3000;
 async function tick(){if(run)return;clearTimeout(timer);run=true;if(!document.hidden)try{const d=await api('/api/status'),now=Date.now();state(true);metric('cpu',d.cpu_pct);metric('ram',d.ram_pct);$('#ramd').textContent=d.ram;
-$('#disk').textContent=d.disk_pct==null?'—':fa(d.disk_pct)+'٪ پر';$('#dbar').style.width=(d.disk_pct||0)+'%';$('#diskd').textContent=d.disk;
-const s=d.uptime_seconds;$('#uptime').textContent=s==null?'—':fa(Math.floor(s/86400))+' روز و '+fa(Math.floor(s/3600)%24)+' ساعت';
+metric('disk',d.disk_pct);$('#diskd').textContent=d.disk;
+boot=d.uptime_seconds==null?null:Date.now()/1000-d.uptime_seconds;
 $('#os').textContent=$('#os2').textContent=d.os;$('#hostn').textContent=d.hostname;ip=d.tailscale_ip||'';$$('[data-ip]').forEach(e=>e.textContent=ip||'—');
 $('#netst').textContent=d.net_up==null?'نامشخص':d.net_up?'رابط شبکه فعال':'رابط شبکه غیرفعال';
-if(prev&&d.net_recv!=null){const t=(now-prev.t)/1000,sp=(a,b)=>size(Math.round(Math.max(0,a-b)/t))+' در ثانیه';$('#down').textContent=sp(d.net_recv,prev.r);$('#up').textContent=sp(d.net_sent,prev.s)}prev={t:now,r:d.net_recv,s:d.net_sent}}catch{state(false);prev=null}run=false;timer=setTimeout(tick,every)}
+if(prev&&d.net_recv!=null){const t=(now-prev.t)/1000,sp=(a,b)=>size(Math.round(Math.max(0,a-b)/t))+' در ثانیه';$('#down').textContent=sp(d.net_recv,prev.r);$('#up').textContent=sp(d.net_sent,prev.s)}after(d,now);prev={t:now,r:d.net_recv,s:d.net_sent}}catch{state(false);prev=null;boot=null;$('#score').textContent='—';$('#verdict').textContent='ارتباط قطع است'}run=false;timer=setTimeout(tick,every)}
 function save(){try{localStorage.nova=JSON.stringify({every,calm:$('#calm').checked})}catch{}}
 try{const c=JSON.parse(localStorage.nova);every=c.every||3000;$('#calm').checked=c.calm}catch{}
 $('#iv').value=every;document.body.classList.toggle('calm',$('#calm').checked);
 $('#iv').onchange=e=>{every=+e.target.value;save();tick()};$('#calm').onchange=e=>{document.body.classList.toggle('calm',e.target.checked);save()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
-route();tick();
+let last,boot,sel=0,shown=[],pc='#22d3ee',P=[],mx=-999,my=-999;const net=[],hot={};
+function log(m,bad){const li=el('li');li.append(el('span',(bad?'⚠ ':'✦ ')+m),el('span',new Date().toLocaleTimeString('fa-IR'),'mu'));$('#feed').prepend(li);while($('#feed').children.length>6)$('#feed').lastChild.remove()}
+function after(d,now){$('#hname').textContent=d.hostname;
+if(d.cpu_pct!=null){const v=Math.max(0,Math.round(100-Math.max(0,d.cpu_pct-50)*.5-Math.max(0,d.ram_pct-60)*.9-Math.max(0,(d.disk_pct||0)-75)*1.5));$('#score').textContent=fa(v);$('#rscore').style.strokeDashoffset=100-v;$('#verdict').textContent=v>=80?'همه‌چیز عالیه':v>=50?'کمی تحت فشار':'نیاز به رسیدگی'}else $('#verdict').textContent='آنلاین';
+for(const[k,n]of[['cpu','پردازنده'],['ram','حافظه'],['disk','دیسک']]){const v=d[k+'_pct'];if(v>=90&&!hot[k]){hot[k]=1;toast(n+' از ۹۰٪ گذشت',true)}else if(v<80)hot[k]=0}
+if(prev&&d.net_recv!=null){net.push(Math.max(0,d.net_recv-prev.r)/((now-prev.t)/1000));if(net.length>40)net.shift()}redraw()}
+function draw(id,series,max){const c=$(id),w=c.clientWidth,h=c.clientHeight;if(!w)return;const r=devicePixelRatio||1;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);g.strokeStyle='#98a6ff1c';for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,h*i/4);g.lineTo(w,h*i/4);g.stroke()}
+for(const[a,v]of series){if(a.length<2)continue;const col=getComputedStyle(document.body).getPropertyValue(v).trim(),X=i=>w-(a.length-1-i)*w/39,Y=y=>h-6-y/max*(h-16);g.beginPath();g.moveTo(X(0),Y(a[0]));for(let i=1;i<a.length;i++){const m=(X(i-1)+X(i))/2;g.bezierCurveTo(m,Y(a[i-1]),m,Y(a[i]),X(i),Y(a[i]))}g.strokeStyle=g.fillStyle=g.shadowColor=col;g.lineWidth=2.5;g.shadowBlur=14;g.stroke();g.shadowBlur=0;g.lineTo(X(a.length-1),h);g.lineTo(X(0),h);g.globalAlpha=.13;g.fill();g.globalAlpha=1}}
+function redraw(){draw('#wave',[[hist.cpu,'--cy'],[hist.ram,'--vi']],100);draw('#netc',[[net,'--cy']],Math.max(1024,...net))}
+async function top5(){if(document.hidden||!$('#dash').classList.contains('on'))return;try{const l=(await api('/api/processes?format=json')).sort((a,b)=>b.WorkingSet64-a.WorkingSet64).slice(0,5);$('#top').replaceChildren(...l.map(p=>{const li=el('li');li.append(el('bdi',p.ProcessName),el('span',size(p.WorkingSet64),'mu'));li.style.setProperty('--w',p.WorkingSet64/l[0].WorkingSet64*100+'%');return li}))}catch{$('#top').replaceChildren(el('li','در دسترس نیست','mu'))}}
+const TH=[['','نبولا'],['cyber','سایبر'],['matrix','ماتریکس'],['sunset','غروب']];
+function theme(t){document.body.dataset.theme=t;pc=getComputedStyle(document.body).getPropertyValue('--cy').trim();try{localStorage.novaTheme=t}catch{}redraw()}
+for(const[k,n]of TH){const b=el('button',n);b.onclick=()=>theme(k);$('#themes').append(b)}
+const CMDS=[...NAV.map(n=>['رفتن به '+n[1],()=>location.hash=n[0]]),['ساخت پشتیبان',()=>{location.hash='bak';$('#mkbak').click()}],['تغییر رنگ‌بندی',()=>theme(TH[(TH.findIndex(t=>t[0]==document.body.dataset.theme)+1)%TH.length][0])],['تمام‌صفحه',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()],['کپی آی‌پی Tailscale',()=>$('[data-copy]').click()]];
+function pdraw(){const q=$('#pq').value.trim().toLowerCase();shown=CMDS.filter(c=>c[0].toLowerCase().includes(q));sel=Math.max(0,Math.min(sel,shown.length-1));$('#pl').replaceChildren(...shown.map((c,i)=>{const b=el('button',c[0],i==sel?'sel':'');b.onclick=()=>{$('#pal').close();c[1]()};return b}))}
+function palette(){const p=$('#pal');if(p.open)return p.close();$('#pq').value='';sel=0;pdraw();p.showModal()}
+$$('[data-cmd]').forEach(b=>b.onclick=palette);$('#pq').oninput=pdraw;$('#pal').onclick=e=>{if(e.target==e.currentTarget)e.target.close()};
+$('#pq').onkeydown=e=>{if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();sel+=e.key=='ArrowDown'?1:-1;pdraw()}else if(e.key=='Enter')$('#pl').children[sel]?.click()};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code=='KeyK'){e.preventDefault();palette()}});
+const bg=$('#bg'),bx=bg.getContext('2d');
+function fit(){bg.width=innerWidth;bg.height=innerHeight;P=Array.from({length:Math.min(80,innerWidth/14|0)},()=>[Math.random()*bg.width,Math.random()*bg.height,Math.random()-.5,Math.random()-.5]);redraw()}
+function anim(){requestAnimationFrame(anim);if(document.hidden||$('#calm').checked||matchMedia('(prefers-reduced-motion:reduce)').matches)return;bx.clearRect(0,0,bg.width,bg.height);bx.fillStyle=bx.strokeStyle=pc;
+const line=(a,x,y,max)=>{const d=Math.hypot(a[0]-x,a[1]-y);if(d<max){bx.globalAlpha=(1-d/max)*.3;bx.beginPath();bx.moveTo(a[0],a[1]);bx.lineTo(x,y);bx.stroke()}};
+P.forEach((p,i)=>{p[0]=(p[0]+p[2]*.4+bg.width)%bg.width;p[1]=(p[1]+p[3]*.4+bg.height)%bg.height;bx.globalAlpha=.6;bx.fillRect(p[0],p[1],2,2);for(let j=i+1;j<P.length;j++)line(p,P[j][0],P[j][1],120);line(p,mx,my,180)})}
+addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;const c=e.target.closest?.('.c');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--mx',mx-r.left+'px');c.style.setProperty('--my',my-r.top+'px')}});
+addEventListener('resize',fit);addEventListener('hashchange',()=>{redraw();top5()});
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('fa-IR');if(boot){const t=Math.floor(Date.now()/1000-boot);$('#uptime').textContent=fa(Math.floor(t/86400))+' روز و '+new Date(t%86400*1000).toLocaleTimeString('fa-IR',{timeZone:'UTC',hourCycle:'h23'})}},1000);
+$$('section').forEach(x=>[...x.children].forEach((c,i)=>c.style.animationDelay=i*60+'ms'));
+let saved='';try{saved=localStorage.novaTheme||''}catch{}
+route();theme(saved);fit();anim();tick();top5();setInterval(top5,30000);
 </script></body></html>"""
 
 def run(args, timeout=30, limit=12000, encoding=None):
@@ -179,6 +231,40 @@ def run(args, timeout=30, limit=12000, encoding=None):
         return (p.stdout + ("\n" + p.stderr if p.stderr else "")).strip()[:limit]
     except Exception as e:
         return str(e)
+
+def step(args, timeout=300):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        # 0x8A15002B / 0x8A150061: winget reports the package is already installed/current.
+        ok = (p.returncode & 0xFFFFFFFF) in (0, 0x8A15002B, 0x8A150061)
+        return ok, (p.stdout + "\n" + p.stderr).strip()[-6000:]
+    except Exception as e:
+        return False, str(e)
+
+def winget(package, source="winget"):
+    return step(["winget","install","--id",package,"--exact","--source",source,"--silent",
+                 "--disable-interactivity","--accept-package-agreements","--accept-source-agreements"])
+
+def find_npm():
+    # A freshly installed Node.js is not on this process's PATH yet, so also check its default folder.
+    default = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs" / "npm.cmd"
+    return shutil.which("npm") or (str(default) if default.is_file() else None)
+
+def install(name):
+    package = APPS[name]
+    if name == "freebuff":
+        ok, log = True, ""
+        if not find_npm():
+            ok, log = winget("OpenJS.NodeJS.LTS")
+        npm = find_npm()
+        if npm:
+            ok, out = step([npm, "install", "-g", package])
+            log = (log + "\n\n" + out).strip()
+        else:
+            ok, log = False, log + "\nnpm not found"
+    else:
+        ok, log = winget(package, "msstore" if name == "chatgpt" else "winget")
+    return ("✅ نصب انجام شد" if ok else "❌ نصب ناموفق بود") + "\n\n" + log
 
 def safe_path(name):
     name = str(name or "")
@@ -342,10 +428,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200,json.dumps({"backup":str(target)}))
             if u.path == "/api/install":
                 name = payload.get("name")
-                package = APPS.get(name)
-                if not package: return self.send(400,"Package not allowed")
-                out = run(["winget","install","--id",package,"--exact","--silent","--accept-package-agreements","--accept-source-agreements"],timeout=240)
-                return self.send(200,json.dumps(out))
+                if name not in APPS: return self.send(400,"Package not allowed")
+                return self.send(200,json.dumps(install(name)))
             return self.send(404,"Not found")
         except Exception as e:
             return self.send(400,str(e))
