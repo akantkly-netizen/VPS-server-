@@ -1,8 +1,10 @@
-
-name: Windows Cloud RDP
+name: NOVA SERVER
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -10,87 +12,94 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: 1. Enable Remote Desktop
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enable Remote Desktop
         shell: pwsh
         run: |
-          Set-ItemProperty `
-            -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' `
-            -Name "fDenyTSConnections" -Value 0
-
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
 
-          Set-ItemProperty `
-            -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' `
-            -Name "UserAuthentication" -Value 1
-
-      - name: 2. Create Admin Account
+      - name: Create Admin Account
         shell: pwsh
         env:
           RDP_PASSWORD: ${{ secrets.RDP_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:RDP_PASSWORD)) {
-            throw "RDP_PASSWORD secret is missing"
-          }
-
-          $Password = ConvertTo-SecureString `
-            $env:RDP_PASSWORD -AsPlainText -Force
-
+          if ([string]::IsNullOrWhiteSpace($env:RDP_PASSWORD)) { throw "RDP_PASSWORD secret is missing" }
+          $Password = ConvertTo-SecureString $env:RDP_PASSWORD -AsPlainText -Force
           if (Get-LocalUser -Name "NvDAdmin" -ErrorAction SilentlyContinue) {
             Set-LocalUser -Name "NvDAdmin" -Password $Password
           } else {
-            New-LocalUser -Name "NvDAdmin" `
-              -Password $Password -PasswordNeverExpires
+            New-LocalUser -Name "NvDAdmin" -Password $Password -PasswordNeverExpires
           }
+          Add-LocalGroupMember -Group "Administrators" -Member "NvDAdmin" -ErrorAction SilentlyContinue
 
-          Add-LocalGroupMember -Group "Administrators" `
-            -Member "NvDAdmin" -ErrorAction SilentlyContinue
-
-      - name: 3. Install & Connect Tailscale
+      - name: Install and connect Tailscale
+        id: tailscale
         shell: pwsh
         env:
           TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:TAILSCALE_AUTHKEY)) {
-            throw "TAILSCALE_AUTHKEY secret is missing"
-          }
-
-          $msi = "C:\tailscale.msi"
-
-          Invoke-WebRequest `
-            "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" `
-            -OutFile $msi
-
-          Start-Process msiexec.exe `
-            -ArgumentList "/i $msi /quiet /norestart" -Wait
-
+          if ([string]::IsNullOrWhiteSpace($env:TAILSCALE_AUTHKEY)) { throw "TAILSCALE_AUTHKEY secret is missing" }
+          $msi = "$env:TEMP\tailscale.msi"
+          Invoke-WebRequest "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" -OutFile $msi
+          Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /quiet /norestart" -Wait
           Start-Sleep -Seconds 10
-
           $ts = "C:\Program Files\Tailscale\tailscale.exe"
+          & $ts up --authkey="$env:TAILSCALE_AUTHKEY" --hostname="nova-server" --advertise-exit-node
+          if ($LASTEXITCODE -ne 0) { throw "Tailscale connection failed" }
+          Start-Sleep -Seconds 5
+          $ip = (& $ts ip -4 | Select-Object -First 1).Trim()
+          if (-not $ip) { throw "Could not read Tailscale IPv4 address" }
+          "TAILSCALE_IP=$ip" >> $env:GITHUB_ENV
+          Write-Host "NOVA SERVER Tailscale IP: $ip"
 
-          & $ts up `
-            --authkey="$env:TAILSCALE_AUTHKEY" `
-            --hostname="github-rdp-server" `
-            --advertise-exit-node
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "Tailscale connection failed"
+      - name: Prepare NOVA dashboard
+        shell: pwsh
+        env:
+          NOVA_PANEL_PASSWORD: ${{ secrets.NOVA_PANEL_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:NOVA_PANEL_PASSWORD)) { throw "NOVA_PANEL_PASSWORD secret is missing" }
+          New-Item -ItemType Directory -Force -Path "C:\NOVA\Files","C:\NOVA\Backups" | Out-Null
+          $python = (Get-Command python -ErrorAction Stop).Source
+          $rule = Get-NetFirewallRule -DisplayName "NOVA Dashboard Tailscale" -ErrorAction SilentlyContinue
+          if (-not $rule) {
+            New-NetFirewallRule -DisplayName "NOVA Dashboard Tailscale" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -RemoteAddress "100.64.0.0/10" -Profile Any | Out-Null
           }
+          "NOVA_PANEL_PASSWORD=$env:NOVA_PANEL_PASSWORD" >> $env:GITHUB_ENV
+          "NOVA_FILES_DIR=C:\NOVA\Files" >> $env:GITHUB_ENV
+          "NOVA_BACKUPS_DIR=C:\NOVA\Backups" >> $env:GITHUB_ENV
+          "NOVA_TAILSCALE_IP=$env:TAILSCALE_IP" >> $env:GITHUB_ENV
 
-          Start-Sleep -Seconds 8
-
-          $ts_ip = & $ts ip -4
-
-          Write-Host "===================================="
-          Write-Host "RDP SERVER IS READY"
-          Write-Host "Tailscale IP: $ts_ip"
-          Write-Host "Username: NvDAdmin"
-          Write-Host "Exit Node advertised"
-          Write-Host "===================================="
-
-      - name: 4. Keep Server Alive
+      - name: Install dashboard metrics dependency
         shell: pwsh
         run: |
-          for ($i = 1; $i -le 2880; $i++) {
+          python -m pip install --disable-pip-version-check psutil
+
+      - name: Start NOVA dashboard
+        shell: pwsh
+        run: |
+          $python = (Get-Command python -ErrorAction Stop).Source
+          $p = Start-Process -FilePath $python -ArgumentList @("-u","nova_server.py") -WorkingDirectory $env:GITHUB_WORKSPACE -PassThru -WindowStyle Hidden
+          "NOVA_PID=$($p.Id)" >> $env:GITHUB_ENV
+          Start-Sleep -Seconds 3
+          if ($p.HasExited) { throw "NOVA dashboard failed to start. Check the step logs." }
+          Write-Host "=========================================="
+          Write-Host "NOVA SERVER READY"
+          Write-Host "Dashboard: http://$env:TAILSCALE_IP`:8765"
+          Write-Host "RDP: $env:TAILSCALE_IP"
+          Write-Host "Username: NvDAdmin"
+          Write-Host "Dashboard access: Tailscale network only + password"
+          Write-Host "=========================================="
+
+      - name: Keep server alive
+        shell: pwsh
+        run: |
+          while ($true) {
+            $p = Get-Process -Id $env:NOVA_PID -ErrorAction SilentlyContinue
+            if (-not $p) { throw "NOVA dashboard process stopped" }
             Start-Sleep -Seconds 60
-            Write-Host "[$i/2880] Server running..."
+            Write-Host "NOVA SERVER running - $(Get-Date -Format o)"
           }
