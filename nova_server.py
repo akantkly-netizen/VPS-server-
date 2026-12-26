@@ -1,15 +1,17 @@
 import base64
-import html
+import hmac
+import ipaddress
 import json
 import mimetypes
 import os
 import platform
 import shutil
+import socket
 import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, urlparse
 
 HOST = "0.0.0.0"
 PORT = 8765
@@ -29,74 +31,177 @@ APPS = {
 }
 
 PAGE = r"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOVA SERVER</title><style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#e8eefc;font:15px system-ui}
-header{padding:24px 5%;background:#121a30;border-bottom:1px solid #293653}h1{margin:0;font-size:26px}
-small,.muted{color:#9eacc8}.wrap{max-width:1100px;margin:24px auto;padding:0 16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-.card{background:#121a30;border:1px solid #293653;border-radius:14px;padding:18px;margin-bottom:14px}
-h2{font-size:17px;margin:0 0 14px}button,input{font:inherit;border-radius:8px;padding:9px 11px;border:1px solid #405174;background:#1b2945;color:#fff}
-button{cursor:pointer;margin:4px 3px 4px 0}button:hover{background:#2b416b}input{max-width:100%}
-.value{font-size:23px;font-weight:700;margin-top:8px;overflow-wrap:anywhere}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1020;padding:10px;border-radius:8px}
-a{color:#9cc4ff}#files{max-height:260px;overflow:auto}li{margin:6px 0}
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA SERVER | پنل مدیریت</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--line:#98a6ff29;--mu:#9da6d4;--vi:#8b5cf6;--cy:#22d3ee;--ok:#34d399;--bad:#fb7185}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.8 Vazirmatn,"Segoe UI",Tahoma,sans-serif;color:#eef0ff;background:radial-gradient(900px 600px at 85% -10%,#4c1d9566,transparent),radial-gradient(800px 600px at 0 100%,#0e749040,transparent),#070b1d fixed;min-height:100vh}
+aside{position:fixed;inset:0 0 0 auto;width:250px;padding:20px 14px;overflow:auto;background:#0c1130e8;border-left:1px solid var(--line);backdrop-filter:blur(18px);z-index:20;transition:transform .3s}
+.logo{font-size:19px;font-weight:800;direction:ltr;text-align:right;padding:0 10px 18px;letter-spacing:1px}
+nav a{display:flex;gap:12px;align-items:center;padding:9px 12px;margin:3px 0;border-radius:12px;color:var(--mu);text-decoration:none;transition:.2s}
+nav a:hover{background:#ffffff0c;color:#fff}nav a.on{color:#fff;background:linear-gradient(270deg,#8b5cf655,#22d3ee14);box-shadow:inset -3px 0 var(--cy)}
+svg.i{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+main{margin-right:250px;padding:24px clamp(14px,3vw,36px) 50px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}h1{font-size:23px;font-weight:800;flex:1}
+.pill{display:inline-flex;gap:8px;align-items:center;padding:5px 14px;border-radius:99px;border:1px solid var(--line);background:#ffffff08;white-space:nowrap}
+.pill:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#fbbf24);box-shadow:0 0 10px var(--c,#fbbf24);animation:p 2s infinite}
+@keyframes p{50%{opacity:.35}}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+section{display:none}section.on{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;animation:in .35s}
+.c{grid-column:span 4;background:linear-gradient(150deg,#232c66a6,#111739a6);border:1px solid var(--line);border-radius:20px;padding:20px;backdrop-filter:blur(16px);box-shadow:0 14px 40px #0006;min-width:0}
+.h{grid-column:span 6}.f{grid-column:1/-1}h2{font-size:14px;font-weight:700;margin-bottom:8px}p,.mu{color:var(--mu)}
+.v{font-size:30px;font-weight:800;line-height:1.5;overflow-wrap:anywhere}.ltr{direction:ltr;unicode-bidi:isolate;text-align:right}
+.ch{width:100%;height:120px;direction:ltr;margin-top:8px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(#0000 0 29px,#98a6ff12 29px 30px)}
+.ch path{fill:none;stroke:var(--k);stroke-width:2.5}.ch .a{fill:var(--k);opacity:.14;stroke:none}
+.bar{height:9px;border-radius:9px;background:#ffffff12;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(270deg,var(--vi),var(--cy));transition:width .6s}
+button,.btn,input,select{font:inherit;color:#fff;border-radius:11px;border:1px solid var(--line);padding:7px 15px;background:#ffffff0d}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-block;transition:.2s}button:hover,.btn:hover{border-color:var(--cy);background:#22d3ee1a}
+.pri{background:linear-gradient(135deg,#7c3aed,#2563eb);border:0;font-weight:700}.pri:hover{filter:brightness(1.15);background:linear-gradient(135deg,#7c3aed,#2563eb)}.del{color:var(--bad)}
+button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:2px solid var(--cy);outline-offset:2px}select option{background:#111739}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}.row input:not([type=file]){flex:1;min-width:160px}
+.tw{overflow:auto;max-height:65vh}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#151c48;color:var(--mu);font-weight:500}tbody tr:hover{background:#ffffff08}
+pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#050819b3;border:1px solid var(--line);border-radius:12px;padding:14px;max-height:360px;overflow:auto;margin-top:10px;font:12.5px/1.7 Consolas,monospace}
+#drop{border:2px dashed #8b5cf680;border-radius:16px;padding:24px;text-align:center}#drop input{max-width:100%}#drop.over{background:#22d3ee14;border-color:var(--cy)}
+#toast{position:fixed;bottom:20px;left:20px;max-width:min(420px,90vw);padding:12px 18px;border-radius:14px;background:#17205a;border:1px solid var(--ok);z-index:30;overflow-wrap:anywhere}#toast.bad{border-color:var(--bad)}#toast:empty{display:none}
+#menu{display:none}
+@media(max-width:1150px){.c{grid-column:span 6}.f{grid-column:1/-1}}
+@media(max-width:900px){aside{transform:translateX(100%);visibility:hidden}aside.open{transform:none;visibility:visible}main{margin:0}#menu{display:block}}
+@media(max-width:620px){.c{grid-column:1/-1}h1{font-size:18px}.v{font-size:25px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}.calm *{animation:none!important;transition:none!important}
 </style></head><body>
-<header><h1>NOVA SERVER</h1><small>Windows cloud management • Tailscale protected</small></header>
-<div class="wrap">
-<div class="grid">
-<div class="card"><small>Operating system</small><div class="value" id="os">Loading…</div></div>
-<div class="card"><small>CPU load</small><div class="value" id="cpu">—</div></div>
-<div class="card"><small>Memory used</small><div class="value" id="ram">—</div></div>
-<div class="card"><small>Disk free (C:)</small><div class="value" id="disk">—</div></div>
-<div class="card"><small>Uptime</small><div class="value" id="uptime">—</div></div>
-<div class="card"><small>Network / Tailscale</small><div class="value" id="net">—</div></div>
-</div>
-<div class="card"><h2>Windows management</h2>
-<div class="row"><button onclick="loadProcesses()">Refresh processes</button><button onclick="loadServices()">Refresh services</button><button onclick="backup()">Backup NOVA files</button></div>
-<pre id="adminout">Choose an action.</pre></div>
-<div class="card"><h2>File manager (C:\NOVA\Files)</h2>
-<div class="row"><input type="file" id="upload"><button onclick="uploadFile()">Upload</button><button onclick="loadFiles()">Refresh files</button></div>
-<ul id="files"></ul></div>
-<div class="card"><h2>Install approved applications</h2>
-<div class="row"><button onclick="installApp('7zip')">7-Zip</button><button onclick="installApp('vlc')">VLC</button><button onclick="installApp('notepadplusplus')">Notepad++</button><button onclick="installApp('python')">Python</button><button onclick="installApp('git')">Git</button></div>
-<pre id="appout">Only the listed packages can be installed from this panel.</pre></div>
-<div class="card"><h2>Network diagnostics</h2>
-<div class="row"><input id="host" value="1.1.1.1" aria-label="Host"><button onclick="pingHost()">Ping test</button><button onclick="tailscale()">Tailscale status</button></div>
-<pre id="netout">Ready.</pre></div>
-<div class="card"><h2>About security</h2><small>Dashboard requires HTTP Basic authentication and the Windows firewall limits inbound access to Tailscale CGNAT addresses (100.64.0.0/10). Do not expose port 8765 publicly. File operations are confined to C:\NOVA\Files. This panel does not provide arbitrary command execution.</small></div>
-</div>
+<aside id="side"><div class="logo">NOVA SERVER</div><nav id="nav"></nav></aside>
+<main>
+<header><button id="menu" aria-label="منو">☰</button><h1 id="title"></h1><span class="pill" id="state" role="status">در حال اتصال</span></header>
+
+<section id="dash">
+<div class="c h"><h2>پردازنده (CPU)</h2><div class="v" id="cpu">—</div><svg class="ch" id="gcpu" style="--k:var(--cy)" viewBox="0 0 300 100" preserveAspectRatio="none"></svg></div>
+<div class="c h"><h2>حافظه (RAM)</h2><div class="v" id="ram">—</div><p class="ltr" id="ramd"></p><svg class="ch" id="gram" style="--k:#a78bfa" viewBox="0 0 300 100" preserveAspectRatio="none"></svg></div>
+<div class="c"><h2>دیسک C</h2><div class="v" id="disk">—</div><div class="bar"><i id="dbar"></i></div><p class="ltr" id="diskd"></p></div>
+<div class="c"><h2>مدت روشن بودن</h2><div class="v" id="uptime">—</div><p id="os" class="ltr"></p></div>
+<div class="c"><h2>آی‌پی Tailscale</h2><div class="v ltr" data-ip>—</div><button data-copy>کپی آی‌پی</button></div>
+<div class="c f"><h2>وضعیت شبکه</h2><div class="row"><span class="v" id="netst">—</span><span class="mu">دریافت: <b id="down">—</b></span><span class="mu">ارسال: <b id="up">—</b></span></div></div>
+</section>
+
+<section id="files">
+<div class="c f"><h2>بارگذاری فایل</h2><div id="drop"><p>فایل‌ها را اینجا رها کنید (هر فایل حداکثر ۲۵ مگابایت). فایل هم‌نام جایگزین می‌شود.</p><input type="file" id="pick" multiple aria-label="انتخاب فایل"></div></div>
+<div class="c f"><div class="row"><input id="qf" placeholder="جستجوی فایل"><button data-load="files">تازه‌سازی</button></div><div class="tw"><table><thead><tr><th>نام فایل<th>حجم<th>تاریخ<th>عملیات</thead><tbody id="tf"></tbody></table></div></div>
+</section>
+
+<section id="win">
+<div class="c f"><h2>این سرور</h2><div class="v ltr" id="hostn">—</div><p class="ltr" id="os2"></p></div>
+<div class="c"><h2>پردازش‌ها</h2><p>مشاهده مصرف حافظه و زمان پردازنده.</p><a class="btn" href="#proc">باز کردن پردازش‌ها</a></div>
+<div class="c"><h2>سرویس‌ها</h2><p>مشاهده وضعیت سرویس‌های ویندوز.</p><a class="btn" href="#svc">باز کردن سرویس‌ها</a></div>
+<div class="c"><h2>برنامه‌ها</h2><p>نصب برنامه‌های تأییدشده.</p><a class="btn" href="#apps">باز کردن نصب برنامه‌ها</a></div>
+</section>
+
+<section id="proc"><div class="c f"><div class="row"><input id="qp" placeholder="جستجو با نام یا شناسه"><button data-load="proc">تازه‌سازی</button></div><p id="np"></p><div class="tw"><table><thead><tr><th>شناسه<th>نام<th>زمان CPU (ثانیه)<th>حافظه (MB)</thead><tbody id="tp"></tbody></table></div></div></section>
+
+<section id="svc"><div class="c f"><div class="row"><input id="qs" placeholder="جستجوی سرویس"><button data-load="svc">تازه‌سازی</button></div><p id="ns"></p><div class="tw"><table><thead><tr><th>وضعیت<th>نام<th>عنوان</thead><tbody id="ts"></tbody></table></div></div></section>
+
+<section id="apps"><div class="c f"><h2>خروجی نصب</h2><p>فقط برنامه‌های همین فهرست قابل نصب‌اند. نصب ممکن است چند دقیقه طول بکشد.</p><pre id="appout">آماده</pre></div></section>
+
+<section id="net">
+<div class="c f"><h2>آزمایش Ping</h2><div class="row"><input id="host" class="ltr" value="1.1.1.1" aria-label="میزبان"><button class="pri" id="ping">اجرای Ping</button></div><pre id="pingout">آماده</pre></div>
+</section>
+
+<section id="tail">
+<div class="c"><h2>آی‌پی این سرور</h2><div class="v ltr" data-ip>—</div><button data-copy>کپی آی‌پی</button></div>
+<div class="c f"><div class="row"><h2>وضعیت دستگاه‌های شبکه خصوصی</h2><button data-load="tail">تازه‌سازی</button></div><pre id="tsout">…</pre></div>
+</section>
+
+<section id="sec">
+<div class="c h"><h2>احراز هویت</h2><p>همه مسیرها با HTTP Basic محافظت می‌شوند. رمز از متغیر NOVA_PANEL_PASSWORD خوانده می‌شود.</p></div>
+<div class="c h"><h2>دسترسی شبکه</h2><p>پورت ۸۷۶۵ را عمومی نکنید. فایروال ویندوز باید ورودی را به محدوده 100.64.0.0/10 محدود کند. این صفحه قانون فایروال را بررسی نمی‌کند.</p></div>
+<div class="c h"><h2>فایل‌ها</h2><p>عملیات فایل فقط داخل پوشه فایل‌های NOVA انجام می‌شود.</p></div>
+<div class="c h"><h2>اجرای دستور</h2><p>امکان اجرای دستور دلخواه PowerShell یا Shell وجود ندارد. درخواست‌های تغییردهنده از سایت‌های دیگر رد می‌شوند.</p></div>
+</section>
+
+<section id="bak"><div class="c f"><h2>پشتیبان فایل‌های NOVA</h2><p>از پوشه فایل‌ها یک آرشیو ZIP در پوشه پشتیبان‌ها ساخته می‌شود.</p><div class="row"><button class="pri" id="mkbak">ساخت پشتیبان جدید</button></div><div class="tw"><table><thead><tr><th>آرشیو<th>حجم<th>تاریخ</thead><tbody id="tb"></tbody></table></div></div></section>
+
+<section id="set"><div class="c f"><h2>نمایش پنل</h2><div class="row"><label for="iv">تازه‌سازی زنده هر</label><select id="iv"><option value="2000">۲ ثانیه<option value="3000">۳ ثانیه<option value="5000">۵ ثانیه<option value="10000">۱۰ ثانیه</select></div><div class="row"><label><input type="checkbox" id="calm"> کاهش حرکت و انیمیشن</label></div><p>این تنظیمات فقط در همین مرورگر ذخیره می‌شوند.</p></div></section>
+</main><div id="toast" aria-live="polite"></div>
 <script>
-async function api(path,opts={}){let r=await fetch(path,opts);let t=await r.text();if(!r.ok)throw Error(t||r.status);try{return JSON.parse(t)}catch{return t}}
-function show(id,x){document.getElementById(id).textContent=typeof x==='string'?x:JSON.stringify(x,null,2)}
-async function refresh(){try{let d=await api('/api/status');for(let k of ['os','cpu','ram','disk','uptime','net'])document.getElementById(k).textContent=d[k]}catch(e){show('os','Error: '+e.message)}}
-async function loadFiles(){try{let a=await api('/api/files');let ul=document.getElementById('files');ul.innerHTML='';for(let f of a){let li=document.createElement('li');let link=document.createElement('a');link.href='/api/download?name='+encodeURIComponent(f.name);link.textContent=f.name;li.append(link,document.createTextNode(' ('+f.size+') '));let b=document.createElement('button');b.textContent='Delete';b.onclick=async()=>{if(confirm('Delete '+f.name+'?')){await api('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name})});loadFiles()}};li.append(b);ul.append(li)}}catch(e){show('files',e.message)}}
-async function uploadFile(){let f=document.getElementById('upload').files[0];if(!f)return alert('Choose a file');let b=await f.arrayBuffer();await api('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:b});loadFiles()}
-async function loadProcesses(){show('adminout',await api('/api/processes'))}
-async function loadServices(){show('adminout',await api('/api/services'))}
-async function backup(){show('adminout',await api('/api/backup',{method:'POST'}))}
-async function installApp(name){show('appout',await api('/api/install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})}))}
-async function pingHost(){let h=document.getElementById('host').value;show('netout',await api('/api/ping?host='+encodeURIComponent(h)))}
-async function tailscale(){show('netout',await api('/api/tailscale'))}
-refresh();loadFiles();setInterval(refresh,15000);
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const NAV=[['dash','داشبورد','M4 4h7v7H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 13h7v7H4z'],['files','مدیریت فایل‌ها','M3 6h6l2 2h10v11H3z'],['win','مدیریت ویندوز','M4 5l7-1v7H4zM13 4l7-1v8h-7zM4 13h7v7l-7-1zM13 13h7v8l-7-1z'],['proc','پردازش‌ها','M3 12h4l3-8 4 16 3-8h4'],['svc','سرویس‌ها','M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01'],['apps','نصب برنامه‌ها','M12 3v12m-5-5 5 5 5-5M4 20h16'],['net','مدیریت شبکه','M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],['tail','Tailscale','M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M12 19h.01M5 19h.01M19 19h.01'],['sec','امنیت','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4'],['bak','پشتیبان‌گیری','M4 8h16v12H4zM3 4h18v4H3zM10 12h4'],['set','تنظیمات','M4 7h10m4 0h2M4 17h4m4 0h8M16 5v4M10 15v4']];
+function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+async function api(p,o){const r=await fetch(p,o),t=await r.text();if(!r.ok)throw Error(t||r.status);try{return JSON.parse(t)}catch{return t}}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';clearTimeout(tt);tt=setTimeout(()=>t.textContent='',6000)}
+async function busy(b,fn){if(b)b.disabled=true;try{await fn()}catch(e){toast('خطا: '+e.message.slice(0,300),true)}finally{if(b)b.disabled=false}}
+const fa=(n,d=0)=>n.toLocaleString('fa-IR',{maximumFractionDigits:d});
+const size=b=>b<1024?fa(b)+' بایت':b<1048576?fa(b/1024,1)+' کیلوبایت':fa(b/1048576,1)+' مگابایت';
+const date=s=>new Date(s*1000).toLocaleString('fa-IR');
+function table(id,rows,empty){const b=$(id);b.replaceChildren(...rows.map(cells=>{const r=el('tr');for(const c of cells){const d=el('td');d.append(c instanceof Node?c:el('bdi',c));r.append(d)}return r}));if(!rows.length){const d=el('td',empty,'mu');d.colSpan=4;const r=el('tr');r.append(d);b.append(r)}}
+let files=[],procs=[],svcs=[];
+function drawFiles(){const q=$('#qf').value.toLowerCase();table('#tf',files.filter(f=>f.name.toLowerCase().includes(q)).map(f=>{const w=el('span',null,'row'),a=el('a','دانلود','btn'),d=el('button','حذف','del');a.href='/api/download?name='+encodeURIComponent(f.name);d.onclick=()=>{if(confirm('فایل «'+f.name+'» حذف شود؟'))busy(d,async()=>{await post('/api/delete',{name:f.name});toast('فایل حذف شد');await LOAD.files()})};w.append(a,d);return[f.name,size(f.bytes),date(f.mtime),w]}),'فایلی نیست. یک فایل بارگذاری کنید.')}
+function drawProc(){const q=$('#qp').value.toLowerCase(),l=procs.filter(p=>(p.ProcessName+' '+p.Id).toLowerCase().includes(q));$('#np').textContent=fa(l.length)+' پردازش';table('#tp',l.map(p=>[String(p.Id),p.ProcessName,fa(p.CPU||0,1),fa((p.WorkingSet64||0)/1048576,1)]),'پردازشی یافت نشد')}
+function drawSvc(){const q=$('#qs').value.toLowerCase(),l=svcs.filter(s=>(s.Name+' '+s.DisplayName).toLowerCase().includes(q));$('#ns').textContent=fa(svcs.filter(s=>s.Status=='Running').length)+' سرویس در حال اجرا از '+fa(svcs.length);table('#ts',l.map(s=>{const p=el('span',s.Status=='Running'?'در حال اجرا':s.Status=='Stopped'?'متوقف':s.Status,'pill');p.style.setProperty('--c',s.Status=='Running'?'var(--ok)':'var(--bad)');return[p,s.Name,s.DisplayName]}),'سرویسی یافت نشد')}
+const LOAD={
+files:async()=>{files=await api('/api/files');drawFiles()},
+proc:async()=>{table('#tp',[],'در حال دریافت…');try{procs=await api('/api/processes?format=json');drawProc()}catch(e){table('#tp',[],'دریافت پردازش‌ها ناموفق بود');throw e}},
+svc:async()=>{table('#ts',[],'در حال دریافت…');try{svcs=await api('/api/services?format=json');drawSvc()}catch(e){table('#ts',[],'دریافت سرویس‌ها ناموفق بود');throw e}},
+tail:async()=>{$('#tsout').textContent='در حال دریافت…';$('#tsout').textContent=await api('/api/tailscale')},
+bak:async()=>table('#tb',(await api('/api/backups')).map(f=>[f.name,size(f.bytes),date(f.mtime)]),'هنوز پشتیبانی ساخته نشده است')};
+for(const[id,name,d]of NAV){const a=el('a');a.href='#'+id;a.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';a.append(el('span',name));$('#nav').append(a)}
+function route(){const n=NAV.find(x=>'#'+x[0]==location.hash)||NAV[0];$$('section').forEach(s=>s.classList.toggle('on',s.id==n[0]));$$('nav a').forEach(a=>a.classList.toggle('on',a.hash=='#'+n[0]));$('#title').textContent=n[1];$('#side').classList.remove('open');scrollTo(0,0);if(LOAD[n[0]])busy(null,LOAD[n[0]])}
+addEventListener('hashchange',route);
+$('#menu').onclick=e=>{e.stopPropagation();$('#side').classList.toggle('open')};$('main').onclick=()=>$('#side').classList.remove('open');
+$$('[data-load]').forEach(b=>b.onclick=()=>busy(b,LOAD[b.dataset.load]));
+$('#qf').oninput=drawFiles;$('#qp').oninput=drawProc;$('#qs').oninput=drawSvc;
+async function upload(list){const p=$('#pick');p.disabled=true;for(const f of list)await busy(null,async()=>{if(!f.size||f.size>26214400)throw Error(f.name+': حجم باید بین ۱ بایت و ۲۵ مگابایت باشد');toast('در حال بارگذاری '+f.name);await api('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});toast(f.name+' بارگذاری شد')});p.value='';p.disabled=false;busy(null,LOAD.files)}
+$('#pick').onchange=e=>upload([...e.target.files]);
+const dr=$('#drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('over')};dr.ondragleave=()=>dr.classList.remove('over');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('over');upload([...e.dataTransfer.files])};
+for(const[k,n,d]of[['7zip','7-Zip','فشرده‌سازی و استخراج فایل'],['vlc','VLC','پخش صدا و ویدئو'],['notepadplusplus','Notepad++','ویرایشگر متن و کد'],['python','Python 3.12','محیط اجرای پایتون'],['git','Git','مدیریت نسخه کد']]){const c=el('div',null,'c'),b=el('button','نصب '+n,'pri inst');c.append(el('h2',n),el('p',d),b);b.onclick=()=>{if(!confirm(n+' نصب شود؟'))return;const all=$$('.inst');all.forEach(x=>x.disabled=true);$('#appout').textContent='در حال نصب '+n+' …';busy(null,async()=>{try{$('#appout').textContent=await post('/api/install',{name:k})||'دستور پایان یافت'}catch(e){$('#appout').textContent=e.message;throw e}finally{all.forEach(x=>x.disabled=false)}})};$('#apps').append(c)}
+$('#ping').onclick=e=>busy(e.target,async()=>{$('#pingout').textContent='در حال آزمایش…';try{$('#pingout').textContent=await api('/api/ping?host='+encodeURIComponent($('#host').value.trim()))}catch(x){$('#pingout').textContent=x.message;throw x}});
+$('#mkbak').onclick=e=>busy(e.target,async()=>{const r=await post('/api/backup');toast('پشتیبان ساخته شد: '+r.backup);await LOAD.bak()});
+let ip='';$$('[data-copy]').forEach(b=>b.onclick=()=>{if(!ip)return toast('آی‌پی Tailscale پیدا نشد',true);const i=el('input');i.value=ip;document.body.append(i);i.select();document.execCommand('copy');i.remove();toast('آی‌پی کپی شد')});
+const hist={cpu:[],ram:[]};
+function metric(k,v){if(v==null){$('#'+k).textContent='—';return}$('#'+k).textContent=fa(v)+'٪';const a=hist[k];a.push(v);if(a.length>40)a.shift();const l=a.map((y,i)=>(i?'L':'M')+(300-(a.length-1-i)*300/39)+' '+(98-y*.96)).join('');$('#g'+k).innerHTML='<path class="a" d="'+l+'L300 100L'+(300-(a.length-1)*300/39)+' 100Z"/><path d="'+l+'" vector-effect="non-scaling-stroke"/>'}
+function state(on){const s=$('#state');s.textContent=on?'سرور آنلاین':'ارتباط قطع است';s.style.setProperty('--c',on?'var(--ok)':'var(--bad)')}
+let prev,timer,run=false,every=3000;
+async function tick(){if(run)return;clearTimeout(timer);run=true;if(!document.hidden)try{const d=await api('/api/status'),now=Date.now();state(true);metric('cpu',d.cpu_pct);metric('ram',d.ram_pct);$('#ramd').textContent=d.ram;
+$('#disk').textContent=d.disk_pct==null?'—':fa(d.disk_pct)+'٪ پر';$('#dbar').style.width=(d.disk_pct||0)+'%';$('#diskd').textContent=d.disk;
+const s=d.uptime_seconds;$('#uptime').textContent=s==null?'—':fa(Math.floor(s/86400))+' روز و '+fa(Math.floor(s/3600)%24)+' ساعت';
+$('#os').textContent=$('#os2').textContent=d.os;$('#hostn').textContent=d.hostname;ip=d.tailscale_ip||'';$$('[data-ip]').forEach(e=>e.textContent=ip||'—');
+$('#netst').textContent=d.net_up==null?'نامشخص':d.net_up?'رابط شبکه فعال':'رابط شبکه غیرفعال';
+if(prev&&d.net_recv!=null){const t=(now-prev.t)/1000,sp=(a,b)=>size(Math.round(Math.max(0,a-b)/t))+' در ثانیه';$('#down').textContent=sp(d.net_recv,prev.r);$('#up').textContent=sp(d.net_sent,prev.s)}prev={t:now,r:d.net_recv,s:d.net_sent}}catch{state(false);prev=null}run=false;timer=setTimeout(tick,every)}
+function save(){try{localStorage.nova=JSON.stringify({every,calm:$('#calm').checked})}catch{}}
+try{const c=JSON.parse(localStorage.nova);every=c.every||3000;$('#calm').checked=c.calm}catch{}
+$('#iv').value=every;document.body.classList.toggle('calm',$('#calm').checked);
+$('#iv').onchange=e=>{every=+e.target.value;save();tick()};$('#calm').onchange=e=>{document.body.classList.toggle('calm',e.target.checked);save()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+route();tick();
 </script></body></html>"""
 
-def run(args, timeout=30):
+def run(args, timeout=30, limit=12000, encoding=None):
     try:
-        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, shell=False)
-        return (p.stdout + ("\n" + p.stderr if p.stderr else "")).strip()[:12000]
+        p = subprocess.run(args, capture_output=True, text=True, encoding=encoding, errors="replace", timeout=timeout, shell=False)
+        return (p.stdout + ("\n" + p.stderr if p.stderr else "")).strip()[:limit]
     except Exception as e:
         return str(e)
 
 def safe_path(name):
-    name = unquote(str(name or ""))
-    if not name or name in (".", "..") or Path(name).name != name or any(c in name for c in ("/", "\\", "\0")):
+    name = str(name or "")
+    if not name or name in (".", "..") or Path(name).name != name or any(c in name for c in ("/", "\\", ":", "\0")):
         raise ValueError("Invalid filename")
     p = (FILES / name).resolve()
     if p.parent != FILES:
         raise ValueError("Invalid path")
     return p
+
+def listing(folder):
+    items = []
+    for p in folder.iterdir():
+        if p.is_file():
+            st = p.stat()
+            items.append({"name": p.name, "size": f"{st.st_size} bytes", "bytes": st.st_size, "mtime": st.st_mtime})
+    return sorted(items, key=lambda x: x["mtime"], reverse=True)
+
+# Fixed read-only queries; no request data is ever placed in these commands.
+PS_JSON = {
+    "/api/processes": "Get-Process -ErrorAction SilentlyContinue | Sort-Object CPU -Descending | Select-Object -First 100 Id,ProcessName,CPU,WorkingSet64",
+    "/api/services": "Get-Service -ErrorAction SilentlyContinue | Sort-Object DisplayName | Select-Object @{n='Status';e={\"$($_.Status)\"}},Name,DisplayName",
+}
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "NOVA/1.0"
@@ -112,16 +217,21 @@ class Handler(BaseHTTPRequestHandler):
         try:
             raw = base64.b64decode(header[6:]).decode("utf-8")
             _, supplied = raw.split(":", 1)
-            return supplied == PASSWORD
+            return hmac.compare_digest(supplied.encode(), PASSWORD.encode())
         except Exception:
             return False
 
-    def send(self, code, body, ctype="application/json; charset=utf-8"):
+    def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for key, value in (extra or {}).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -140,31 +250,53 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/":
             return self.send(200, PAGE, "text/html; charset=utf-8")
         if u.path == "/api/status":
+            tsip = os.environ.get("NOVA_TAILSCALE_IP", "")
+            d = {"os": platform.system()+" "+platform.release(), "hostname": platform.node(),
+                 "cpu": "n/a", "ram": "n/a", "disk": "n/a", "uptime": "n/a"}
             try:
                 import psutil
-                cpu = f"{psutil.cpu_percent(interval=0.3):.0f}%"
+                cpu = psutil.cpu_percent(interval=0.3)
+                d.update(cpu=f"{cpu:.0f}%", cpu_pct=round(cpu))
                 vm = psutil.virtual_memory()
-                ram = f"{vm.percent:.0f}% ({vm.used//(1024**3)} / {vm.total//(1024**3)} GB)"
+                d.update(ram=f"{vm.percent:.0f}% ({vm.used//(1024**3)} / {vm.total//(1024**3)} GB)", ram_pct=round(vm.percent))
+                seconds = int(time.time()-psutil.boot_time())
+                d.update(uptime=f"{seconds//3600} hours", uptime_seconds=seconds)
+                io = psutil.net_io_counters()
+                d.update(net_sent=io.bytes_sent, net_recv=io.bytes_recv)
+                d["net_up"] = any(v.isup for k, v in psutil.net_if_stats().items() if not k.lower().startswith("lo"))
+                if not tsip:
+                    cgnat = ipaddress.ip_network("100.64.0.0/10")
+                    tsip = next((a.address for group in psutil.net_if_addrs().values() for a in group
+                                 if a.family == socket.AF_INET and ipaddress.ip_address(a.address) in cgnat), "")
                 disk = psutil.disk_usage("C:\\")
-                disk_s = f"{disk.free//(1024**3)} GB free / {disk.total//(1024**3)} GB"
-                uptime = f"{int((time.time()-psutil.boot_time())//3600)} hours"
-            except Exception:
-                cpu, ram, disk_s, uptime = "n/a", "n/a", "n/a", "n/a"
-            tsip = os.environ.get("NOVA_TAILSCALE_IP", "check Tailscale")
-            return self.send(200, json.dumps({"os":platform.system()+" "+platform.release(),"cpu":cpu,"ram":ram,"disk":disk_s,"uptime":uptime,"net":tsip}))
+                d.update(disk=f"{disk.free//(1024**3)} GB free / {disk.total//(1024**3)} GB", disk_pct=round(disk.percent))
+            except Exception as e:
+                self.log_message("status: %s", e)
+            d.update(net=tsip or "check Tailscale", tailscale_ip=tsip)
+            return self.send(200, json.dumps(d))
         if u.path == "/api/files":
-            data = [{"name":p.name,"size":f"{p.stat().st_size} bytes"} for p in FILES.iterdir() if p.is_file()]
-            return self.send(200, json.dumps(data))
+            return self.send(200, json.dumps(listing(FILES)))
+        if u.path == "/api/backups":
+            return self.send(200, json.dumps(listing(BACKUPS)))
         if u.path == "/api/download":
             from urllib.parse import parse_qs
             try:
                 name = parse_qs(u.query).get("name", [""])[0]
                 p = safe_path(name)
                 if not p.is_file(): return self.send(404, "Not found")
-                return self.send(200, p.read_bytes(), mimetypes.guess_type(p.name)[0] or "application/octet-stream")
+                return self.send(200, p.read_bytes(), mimetypes.guess_type(p.name)[0] or "application/octet-stream",
+                                 {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(p.name)})
             except Exception as e: return self.send(400, str(e))
         if u.path in ("/api/processes","/api/services","/api/tailscale","/api/ping"):
             from urllib.parse import parse_qs
+            if u.path in PS_JSON and parse_qs(u.query).get("format") == ["json"]:
+                script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + PS_JSON[u.path] + " | ConvertTo-Json -Compress"
+                out = run(["powershell","-NoProfile","-Command",script], 60, 2000000, "utf-8")
+                try:
+                    rows = json.loads(out)
+                except ValueError:
+                    return self.send(502, out[:2000] or "No output")
+                return self.send(200, json.dumps(rows if isinstance(rows, list) else [rows]))
             if u.path == "/api/processes":
                 out = run(["powershell","-NoProfile","-Command","Get-Process | Sort-Object CPU -Descending | Select-Object -First 30 Id,ProcessName,CPU,WorkingSet64 | Format-Table -AutoSize"])
             elif u.path == "/api/services":
@@ -182,6 +314,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.guard(): return
         u = urlparse(self.path)
+        # Block cross-site requests that would reuse the browser's saved Basic credentials.
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != self.headers.get("Host"):
+            return self.send(403, "Cross-origin request blocked")
         try:
             if u.path == "/api/upload":
                 from urllib.parse import parse_qs
@@ -193,6 +329,7 @@ class Handler(BaseHTTPRequestHandler):
                 p.write_bytes(data)
                 return self.send(200,json.dumps({"saved":p.name,"bytes":len(data)}))
             length = int(self.headers.get("Content-Length","0"))
+            if not 0 <= length <= 65536: return self.send(413,"Request too large")
             payload = json.loads(self.rfile.read(length) or b"{}")
             if u.path == "/api/delete":
                 p = safe_path(payload.get("name"))
